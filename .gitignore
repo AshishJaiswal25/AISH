@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+*.egg
+.env
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# Model weights & checkpoints (large files — store on HuggingFace Hub or GDrive)
+models/
+outputs/
+checkpoints/
+*.bin
+*.safetensors
+*.pt
+*.pth
+
+# HuggingFace cache
+.cache/
+
+# macOS
+.DS_Store
+
+# Docker
+.dockerignore
+
+# Logs
+*.log
+logs/

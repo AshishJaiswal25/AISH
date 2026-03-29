@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NLI Classification on ANLI Round 2</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #0f1117;
+    color: #e0e0e0;
+    line-height: 1.6;
+  }
+
+  .nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: #1a1d27;
+    border-bottom: 1px solid #2d3144;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 1.5rem;
+    z-index: 100;
+    font-size: 0.85rem;
+  }
+  .nav-title { color: #7c83fd; font-weight: 600; }
+  .nav-controls { display: flex; gap: 0.5rem; }
+  .nav-controls button {
+    background: #2d3144; border: 1px solid #3d4460;
+    color: #ccc; padding: 0.3rem 0.8rem; border-radius: 4px;
+    cursor: pointer; font-size: 0.82rem;
+  }
+  .nav-controls button:hover { background: #3d4460; }
+  .slide-counter { color: #888; font-size: 0.82rem; }
+
+  .slides-container {
+    margin-top: 50px;
+  }
+
+  .slide {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4rem 8%;
+    border-bottom: 2px solid #1e2130;
+    position: relative;
+    scroll-margin-top: 50px;
+  }
+
+  .slide-number {
+    position: absolute;
+    top: 1.2rem; right: 1.5rem;
+    font-size: 0.75rem;
+    color: #444;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+  }
+
+  /* Slide types */
+  .slide-title { background: linear-gradient(135deg, #0f1117 0%, #1a1d2e 100%); }
+  .slide-content { background: #12151e; }
+  .slide-accent { background: linear-gradient(135deg, #12151e 0%, #161a28 100%); }
+  .slide-results { background: #0e1219; }
+
+  /* Typography */
+  h1 {
+    font-size: 2.8rem;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.2;
+    margin-bottom: 0.8rem;
+  }
+  h1 span { color: #7c83fd; }
+
+  h2 {
+    font-size: 1.7rem;
+    font-weight: 600;
+    color: #7c83fd;
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #2d3144;
+    display: inline-block;
+  }
+
+  h3 {
+    font-size: 1.1rem;
+    color: #a0a8ff;
+    margin: 1.2rem 0 0.5rem;
+    font-weight: 600;
+  }
+
+  p { margin-bottom: 0.8rem; color: #ccc; }
+  strong { color: #fff; }
+
+  .subtitle {
+    font-size: 1.2rem;
+    color: #888;
+    margin-bottom: 0.5rem;
+  }
+  .author {
+    font-size: 0.95rem;
+    color: #555;
+    margin-top: 2rem;
+  }
+
+  /* Tags / badges */
+  .tag {
+    display: inline-block;
+    background: #1e2338;
+    border: 1px solid #3d4460;
+    color: #7c83fd;
+    padding: 0.2rem 0.7rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    margin: 0.2rem;
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.92rem;
+  }
+  th {
+    background: #1e2338;
+    color: #7c83fd;
+    padding: 0.6rem 1rem;
+    text-align: left;
+    font-weight: 600;
+    border: 1px solid #2d3144;
+  }
+  td {
+    padding: 0.55rem 1rem;
+    border: 1px solid #1e2338;
+    color: #ccc;
+  }
+  tr:nth-child(even) td { background: #141720; }
+  tr:hover td { background: #1a1d2e; }
+  .highlight td { color: #fff; font-weight: 600; }
+  .highlight td:first-child { color: #7c83fd; }
+
+  /* Code block */
+  pre {
+    background: #0a0c14;
+    border: 1px solid #2d3144;
+    border-left: 3px solid #7c83fd;
+    border-radius: 6px;
+    padding: 1rem 1.2rem;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.85rem;
+    color: #a8d8a8;
+    overflow-x: auto;
+    margin: 0.8rem 0;
+    line-height: 1.5;
+  }
+  code {
+    background: #1e2338;
+    color: #a8d8a8;
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    font-family: 'Consolas', monospace;
+    font-size: 0.88em;
+  }
+
+  /* Callout boxes */
+  .callout {
+    background: #1a1d2e;
+    border-left: 4px solid #7c83fd;
+    border-radius: 0 8px 8px 0;
+    padding: 1rem 1.2rem;
+    margin: 0.8rem 0;
+  }
+  .callout.green { border-color: #4caf50; }
+  .callout.yellow { border-color: #ffc107; }
+  .callout.red { border-color: #f44336; }
+
+  /* Grid layouts */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1rem 0; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.2rem; margin: 1rem 0; }
+
+  .card {
+    background: #1a1d2e;
+    border: 1px solid #2d3144;
+    border-radius: 8px;
+    padding: 1.2rem;
+  }
+  .card h3 { margin-top: 0; }
+
+  /* Stat boxes */
+  .stat-box {
+    background: linear-gradient(135deg, #1e2338, #1a1d2e);
+    border: 1px solid #3d4460;
+    border-radius: 10px;
+    padding: 1.5rem;
+    text-align: center;
+  }
+  .stat-number { font-size: 2.5rem; font-weight: 700; color: #7c83fd; display: block; }
+  .stat-label { font-size: 0.85rem; color: #888; margin-top: 0.3rem; }
+
+  /* List */
+  ul { padding-left: 1.5rem; margin: 0.5rem 0; }
+  li { margin-bottom: 0.4rem; color: #ccc; }
+  li strong { color: #fff; }
+
+  /* Accent line */
+  .accent-line {
+    width: 60px; height: 4px;
+    background: linear-gradient(90deg, #7c83fd, #a78bfa);
+    border-radius: 2px;
+    margin: 0.8rem 0 1.5rem;
+  }
+
+  /* Error examples */
+  .error-card {
+    background: #13161f;
+    border: 1px solid #2d3144;
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin: 0.8rem 0;
+    font-size: 0.88rem;
+  }
+  .error-card .label { font-weight: 600; color: #888; min-width: 90px; display: inline-block; }
+  .error-card .true  { color: #4caf50; }
+  .error-card .pred  { color: #f44336; }
+  .error-card p { margin: 0.2rem 0; }
+
+  /* Navigation dots */
+  .dots {
+    position: fixed;
+    right: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 99;
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #2d3144;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+  }
+  .dot:hover, .dot.active { background: #7c83fd; transform: scale(1.3); }
+
+  /* Progress bar */
+  .progress {
+    position: fixed;
+    top: 50px; left: 0;
+    height: 2px;
+    background: linear-gradient(90deg, #7c83fd, #a78bfa);
+    transition: width 0.3s;
+    z-index: 101;
+  }
+
+  @media (max-width: 768px) {
+    .slide { padding: 3rem 5%; }
+    h1 { font-size: 2rem; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .dots { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Navigation bar -->
+<nav class="nav">
+  <span class="nav-title">NLI Classification — ANLI R2</span>
+  <span class="slide-counter" id="counter">Slide 1 / 12</span>
+  <div class="nav-controls">
+    <button onclick="scrollToSlide(currentSlide - 1)">&#8592; Prev</button>
+    <button onclick="scrollToSlide(currentSlide + 1)">Next &#8594;</button>
+  </div>
+</nav>
+
+<!-- Progress bar -->
+<div class="progress" id="progress"></div>
+
+<!-- Navigation dots -->
+<div class="dots" id="dots"></div>
+
+<div class="slides-container">
+
+  <!-- Slide 1: Title -->
+  <section class="slide slide-title" id="slide-1">
+    <div class="slide-number">01 / 12</div>
+    <div>
+      <p class="subtitle">Take-Home Assignment</p>
+      <h1>NLI Classification<br><span>on ANLI Round 2</span></h1>
+      <div class="accent-line"></div>
+      <p style="font-size:1.1rem; color:#aaa; max-width:600px;">
+        Adversarial Natural Language Inference using fine-tuned DeBERTa-v3-large with a pre-trained NLI head.
+      </p>
+      <div style="margin-top:1.5rem;">
+        <span class="tag">DeBERTa-v3-large</span>
+        <span class="tag">FastAPI</span>
+        <span class="tag">Docker</span>
+        <span class="tag">HuggingFace Transformers</span>
+        <span class="tag">ANLI R2</span>
+      </div>
+      <p class="author">March 2026</p>
+    </div>
+  </section>
+
+  <!-- Slide 2: Problem Statement -->
+  <section class="slide slide-content" id="slide-2">
+    <div class="slide-number">02 / 12</div>
+    <h2>Problem Statement</h2>
+    <p>Given a <strong>premise</strong> and a <strong>hypothesis</strong>, classify their logical relationship into one of three classes:</p>
+
+    <div class="grid-3" style="margin-top:1.5rem;">
+      <div class="callout green">
+        <h3 style="color:#4caf50;">Entailment</h3>
+        <p style="font-size:0.9rem;">The hypothesis logically follows from the premise.</p>
+      </div>
+      <div class="callout yellow">
+        <h3 style="color:#ffc107;">Neutral</h3>
+        <p style="font-size:0.9rem;">The hypothesis is neither supported nor contradicted.</p>
+      </div>
+      <div class="callout red">
+        <h3 style="color:#f44336;">Contradiction</h3>
+        <p style="font-size:0.9rem;">The hypothesis contradicts the premise.</p>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:1.5rem;">
+      <strong>What makes ANLI hard?</strong>
+      <p style="margin-top:0.4rem; font-size:0.92rem;">
+        ANLI (Adversarial NLI) examples are collected by humans who intentionally try to <strong>fool</strong> current NLI models.
+        This means simple lexical shortcuts don't work — the model must genuinely reason about language.
+        Human accuracy on ANLI R2 is ~86%.
+      </p>
+    </div>
+  </section>
+
+  <!-- Slide 3: Dataset -->
+  <section class="slide slide-accent" id="slide-3">
+    <div class="slide-number">03 / 12</div>
+    <h2>Dataset — ANLI Round 2</h2>
+    <p style="margin-bottom:1.2rem;">Source: <code>facebook/anli</code> on HuggingFace Datasets</p>
+
+    <div class="grid-2">
+      <div>
+        <table>
+          <tr><th>Split</th><th>Examples</th></tr>
+          <tr><td>Train R2</td><td><strong>45,460</strong></td></tr>
+          <tr><td>Dev R2</td><td><strong>1,000</strong></td></tr>
+          <tr><td>Test R2</td><td><strong>1,000</strong></td></tr>
+        </table>
+
+        <table style="margin-top:1rem;">
+          <tr><th>Label</th><th>Train</th><th>Test</th></tr>
+          <tr><td>Entailment</td><td>~33%</td><td>334</td></tr>
+          <tr><td>Neutral</td><td>~33%</td><td>333</td></tr>
+          <tr><td>Contradiction</td><td>~33%</td><td>333</td></tr>
+        </table>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>EDA Findings</h3>
+          <ul>
+            <li>Labels are <strong>perfectly balanced</strong> across all splits</li>
+            <li>Premise avg length: <strong>~100 words</strong></li>
+            <li>Hypothesis avg length: <strong>~12 words</strong></li>
+            <li>Max length 256 tokens covers <strong>95%+</strong> of examples</li>
+            <li>No significant length difference across label classes</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 4: EDA -->
+  <section class="slide slide-content" id="slide-4">
+    <div class="slide-number">04 / 12</div>
+    <h2>Exploratory Data Analysis</h2>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Label Distribution</h3>
+        <p style="font-size:0.9rem;">All three classes are near-perfectly balanced (~1/3 each) across train, dev, and test — no class imbalance to handle.</p>
+        <div style="display:flex; gap:0.5rem; margin-top:0.8rem;">
+          <div style="flex:1; background:#4caf5033; border:1px solid #4caf50; border-radius:4px; padding:0.6rem; text-align:center; font-size:0.85rem;">
+            <div style="color:#4caf50; font-weight:700; font-size:1.3rem;">33.3%</div>Entailment
+          </div>
+          <div style="flex:1; background:#ffc10733; border:1px solid #ffc107; border-radius:4px; padding:0.6rem; text-align:center; font-size:0.85rem;">
+            <div style="color:#ffc107; font-weight:700; font-size:1.3rem;">33.3%</div>Neutral
+          </div>
+          <div style="flex:1; background:#f4433633; border:1px solid #f44336; border-radius:4px; padding:0.6rem; text-align:center; font-size:0.85rem;">
+            <div style="color:#f44336; font-weight:700; font-size:1.3rem;">33.3%</div>Contradiction
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Text Length Insights</h3>
+        <ul style="font-size:0.9rem;">
+          <li>Premise words: mean <strong>100</strong>, max <strong>~800</strong></li>
+          <li>Hypothesis words: mean <strong>12</strong>, max <strong>~60</strong></li>
+          <li>Short hypotheses make negation & disambiguation harder</li>
+          <li>Long premises contain many potential distractors</li>
+          <li>Max length 256 tokens is sufficient for tokenized pairs</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:1rem;">
+      <strong>Key insight:</strong> The balanced dataset means accuracy is a fair metric. No oversampling or class weighting needed.
+    </div>
+  </section>
+
+  <!-- Slide 5: Approach -->
+  <section class="slide slide-accent" id="slide-5">
+    <div class="slide-number">05 / 12</div>
+    <h2>Approach & Model Choice</h2>
+
+    <div class="callout" style="margin-bottom:1.5rem;">
+      <strong>Why use a pre-trained NLI model?</strong><br>
+      <span style="font-size:0.92rem;">ANLI R2 has only 45K adversarial examples — too few to learn NLI reasoning from scratch. Starting from a model already trained on millions of NLI examples is crucial.</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Selected Model</h3>
+        <p style="font-size:0.88rem; color:#7c83fd; word-break:break-all;">MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli</p>
+        <ul style="font-size:0.9rem; margin-top:0.8rem;">
+          <li><strong>435M parameters</strong></li>
+          <li>Architecture: DeBERTa-v3-large</li>
+          <li>Pre-trained on: MNLI, FEVER-NLI, ANLI, Ling, WaNLI</li>
+          <li>Already has a correct 3-class NLI head</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3>Strategy</h3>
+        <ul style="font-size:0.9rem;">
+          <li>Load pre-trained NLI classifier head <strong>as-is</strong> — do not reinitialize</li>
+          <li>Fine-tune with very low LR to adapt to R2 distribution</li>
+          <li>Preserve existing NLI knowledge while learning adversarial patterns</li>
+        </ul>
+        <div class="callout" style="margin-top:0.8rem; padding:0.6rem 0.8rem; font-size:0.85rem;">
+          Loading with wrong config → loss = 4.9 (random head)<br>
+          Loading correctly → loss = <strong>0.02</strong> at start ✓
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 6: Architecture -->
+  <section class="slide slide-content" id="slide-6">
+    <div class="slide-number">06 / 12</div>
+    <h2>Model Architecture</h2>
+
+    <div class="grid-2">
+      <div>
+        <h3>DeBERTa-v3-large</h3>
+        <ul>
+          <li><strong>Disentangled attention</strong> — separates content and positional representations for stronger contextual understanding</li>
+          <li>Outperforms BERT and RoBERTa on NLI benchmarks</li>
+          <li>Uses SentencePiece tokenizer with 128K vocabulary</li>
+          <li>Sequence pair encoding: <code>[CLS] premise [SEP] hypothesis [SEP]</code></li>
+        </ul>
+
+        <h3 style="margin-top:1.2rem;">Critical Loading Detail</h3>
+        <p style="font-size:0.9rem;">Must load WITHOUT overriding <code>num_labels</code> / <code>id2label</code> — otherwise PyTorch randomly reinitializes the classifier head and training starts from random weights.</p>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>Sanity Checks Before Training</h3>
+          <pre>Loss : 0.0209   ✓  (expect &lt; 2.0)
+NaN  : False    ✓
+Labels: {0: entailment,
+         1: neutral,
+         2: contradiction}
+
+Device: NVIDIA A100-SXM4-40GB
+Params: 435,064,835</pre>
+        </div>
+        <div class="callout green" style="margin-top:1rem; font-size:0.88rem;">
+          <strong>Why bf16 instead of fp16?</strong><br>
+          DeBERTa-v3 uses disentangled attention which can produce NaN gradients with fp16. bf16 provides same speed with numerical stability.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 7: Training -->
+  <section class="slide slide-accent" id="slide-7">
+    <div class="slide-number">07 / 12</div>
+    <h2>Training Configuration</h2>
+
+    <table>
+      <tr><th>Hyperparameter</th><th>Value</th><th>Reason</th></tr>
+      <tr><td>Learning rate</td><td><strong>1e-6</strong></td><td>5e-6 overfits quickly on adversarial data</td></tr>
+      <tr><td>Epochs</td><td><strong>3</strong> (early stop at 1)</td><td>Converges fast from pre-trained NLI weights</td></tr>
+      <tr><td>Batch size</td><td><strong>16</strong> (8 + grad accum ×2)</td><td>A100 memory constraint for 435M param model</td></tr>
+      <tr><td>Label smoothing</td><td><strong>0.1</strong></td><td>Adversarial examples are ambiguous — reduces overconfidence</td></tr>
+      <tr><td>Precision</td><td><strong>bf16</strong></td><td>DeBERTa-v3 produces NaN with fp16</td></tr>
+      <tr><td>LR schedule</td><td><strong>Cosine</strong></td><td>Smooth decay after 200-step warmup</td></tr>
+      <tr><td>Early stopping</td><td><strong>patience=3</strong></td><td>Stops if macro F1 doesn't improve</td></tr>
+    </table>
+
+    <div class="callout" style="margin-top:1.2rem;">
+      <strong>Hardware:</strong> Google Colab — NVIDIA A100 40GB SXM4 &nbsp;|&nbsp; <strong>PyTorch:</strong> 2.10.0+cu128
+    </div>
+  </section>
+
+  <!-- Slide 8: Results -->
+  <section class="slide slide-results" id="slide-8">
+    <div class="slide-number">08 / 12</div>
+    <h2>Results</h2>
+
+    <div class="grid-3" style="margin-bottom:1.5rem;">
+      <div class="stat-box">
+        <span class="stat-number">69.0%</span>
+        <div class="stat-label">Test Accuracy</div>
+      </div>
+      <div class="stat-box">
+        <span class="stat-number">0.688</span>
+        <div class="stat-label">Macro F1</div>
+      </div>
+      <div class="stat-box">
+        <span class="stat-number">0.689</span>
+        <div class="stat-label">Macro Precision</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <h3>Per-Class Performance (Test R2)</h3>
+        <table>
+          <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr>
+          <tr><td>Entailment</td><td>0.69</td><td>0.73</td><td><strong>0.71</strong></td><td>334</td></tr>
+          <tr><td>Neutral</td><td>0.66</td><td>0.68</td><td><strong>0.67</strong></td><td>333</td></tr>
+          <tr><td>Contradiction</td><td>0.72</td><td>0.65</td><td><strong>0.68</strong></td><td>333</td></tr>
+        </table>
+      </div>
+      <div>
+        <h3>Dev R2 Results</h3>
+        <table>
+          <tr><th>Metric</th><th>Dev</th><th>Test</th></tr>
+          <tr><td>Accuracy</td><td>0.680</td><td><strong>0.690</strong></td></tr>
+          <tr><td>Macro F1</td><td>0.679</td><td><strong>0.688</strong></td></tr>
+          <tr><td>Loss</td><td>0.959</td><td>0.916</td></tr>
+        </table>
+        <p style="font-size:0.85rem; margin-top:0.8rem; color:#888;">Model stopped at epoch ~0.7 due to early stopping. Dev and test scores are consistent — no overfitting.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 9: Comparison -->
+  <section class="slide slide-content" id="slide-9">
+    <div class="slide-number">09 / 12</div>
+    <h2>Model Comparison</h2>
+
+    <table>
+      <tr><th>Model</th><th>Test Accuracy</th><th>Macro F1</th><th>Params</th><th>Strategy</th></tr>
+      <tr><td>DeBERTa-base (baseline)</td><td>46.3%</td><td>0.462</td><td>139M</td><td>General pre-train only</td></tr>
+      <tr class="highlight"><td>DeBERTa-v3-large (ours)</td><td>69.0%</td><td>0.688</td><td>435M</td><td>NLI pre-trained + fine-tuned</td></tr>
+    </table>
+
+    <div style="margin-top:1.5rem; display:flex; gap:1rem; align-items:stretch;">
+      <div class="stat-box" style="flex:1;">
+        <span class="stat-number" style="color:#4caf50;">+22.7%</span>
+        <div class="stat-label">Accuracy improvement over baseline</div>
+      </div>
+      <div class="callout" style="flex:3;">
+        <strong>Key insight:</strong>
+        <p style="font-size:0.92rem; margin-top:0.5rem;">
+          Pre-training on NLI data matters <em>far more</em> than model size alone. The baseline DeBERTa-base has decent general language understanding but has never seen NLI tasks — it struggles on adversarial examples. The NLI pre-trained model already knows the three-way classification schema and can focus on learning ANLI-specific adversarial patterns.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 10: Error Analysis -->
+  <section class="slide slide-accent" id="slide-10">
+    <div class="slide-number">10 / 12</div>
+    <h2>Error Analysis</h2>
+    <p><strong>312 / 1000 (31.2%)</strong> misclassified on test set. Selected examples:</p>
+
+    <div class="error-card">
+      <p><span class="label">Premise:</span> Bullitt East High School is located at 11450 Highway 44 East in the city of <strong>Mount Washington, Kentucky</strong>...</p>
+      <p><span class="label">Hypothesis:</span> Bullitt East High School is not in Washington.</p>
+      <p><span class="label">True:</span> <span class="true">Entailment</span> &nbsp;|&nbsp; <span class="label">Predicted:</span> <span class="pred">Contradiction</span> (conf: 86.4%)</p>
+      <p style="color:#888; font-size:0.82rem; margin-top:0.3rem;">Model fixates on "Washington" without understanding "Mount Washington, Kentucky ≠ Washington state"</p>
+    </div>
+
+    <div class="error-card">
+      <p><span class="label">Premise:</span> "Crawling" is a song by Linkin Park from debut album "Hybrid Theory"...</p>
+      <p><span class="label">Hypothesis:</span> "Crawling" was written by Linkin Park for the DLC pack in "Rock Band 3".</p>
+      <p><span class="label">True:</span> <span class="true">Contradiction</span> &nbsp;|&nbsp; <span class="label">Predicted:</span> <span class="pred">Neutral</span> (conf: 90.8%)</p>
+      <p style="color:#888; font-size:0.82rem; margin-top:0.3rem;">Song did later feature in Rock Band — model can't resolve temporal ambiguity</p>
+    </div>
+
+    <div class="callout" style="margin-top:1rem;">
+      <strong>Common failure patterns:</strong> Geographic disambiguation · Negation with partial overlap · Temporal reasoning · Inferential gaps in long premises
+    </div>
+  </section>
+
+  <!-- Slide 11: Docker -->
+  <section class="slide slide-content" id="slide-11">
+    <div class="slide-number">11 / 12</div>
+    <h2>Docker Deployment</h2>
+
+    <div class="grid-2">
+      <div>
+        <h3>Quick Start</h3>
+        <pre>docker compose up</pre>
+        <p style="font-size:0.88rem; margin-top:0.5rem;">Builds the image and starts the FastAPI server at <code>localhost:8000</code>. First run downloads the model (~870 MB) from HuggingFace Hub automatically.</p>
+
+        <h3 style="margin-top:1.2rem;">API Endpoints</h3>
+        <table>
+          <tr><th>Endpoint</th><th>Description</th></tr>
+          <tr><td><code>POST /predict</code></td><td>Single pair prediction</td></tr>
+          <tr><td><code>POST /predict/batch</code></td><td>Up to 64 pairs</td></tr>
+          <tr><td><code>GET /health</code></td><td>Health check</td></tr>
+          <tr><td><code>GET /docs</code></td><td>Swagger UI</td></tr>
+        </table>
+      </div>
+
+      <div>
+        <h3>Live Demo</h3>
+        <pre>curl -X POST http://localhost:8000/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "premise": "The Eiffel Tower is in Paris.",
+    "hypothesis": "The Eiffel Tower is in Europe."
+  }'</pre>
+        <pre style="margin-top:0.5rem;">{
+  "label": "entailment",
+  "confidence": 0.9907,
+  "probabilities": {
+    "entailment": 0.9907,
+    "neutral":    0.0082,
+    "contradiction": 0.0011
+  }
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- Slide 12: Key Takeaways -->
+  <section class="slide slide-accent" id="slide-12">
+    <div class="slide-number">12 / 12</div>
+    <h2>Key Takeaways</h2>
+
+    <div class="grid-2">
+      <div>
+        <div class="callout" style="margin-bottom:0.8rem;">
+          <strong>1. Transfer learning is critical</strong>
+          <p style="font-size:0.9rem;">Pre-training on NLI data adds +23% accuracy over general pre-training on a small adversarial dataset.</p>
+        </div>
+        <div class="callout" style="margin-bottom:0.8rem;">
+          <strong>2. Learning rate matters enormously</strong>
+          <p style="font-size:0.9rem;">LR=5e-6 overfits. LR=1e-6 generalizes. The model already has good weights — don't disturb them.</p>
+        </div>
+        <div class="callout" style="margin-bottom:0.8rem;">
+          <strong>3. Label smoothing helps on adversarial data</strong>
+          <p style="font-size:0.9rem;">Reduces overconfident predictions on inherently ambiguous examples.</p>
+        </div>
+      </div>
+      <div>
+        <div class="callout" style="margin-bottom:0.8rem;">
+          <strong>4. bf16 over fp16 for DeBERTa-v3</strong>
+          <p style="font-size:0.9rem;">Disentangled attention produces NaN gradients with fp16. bf16 is stable and equally fast.</p>
+        </div>
+        <div class="callout" style="margin-bottom:0.8rem;">
+          <strong>5. ANLI is genuinely hard</strong>
+          <p style="font-size:0.9rem;">69% accuracy on adversarially-collected data is competitive. Human accuracy is ~86% — there is an inherent ceiling.</p>
+        </div>
+        <div class="callout green" style="margin-bottom:0.8rem;">
+          <strong>6. End-to-end deployment works</strong>
+          <p style="font-size:0.9rem;">Docker + FastAPI provides a production-ready inference API with &lt;100ms latency on CPU.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div><!-- end slides-container -->
+
+<script>
+  const totalSlides = 12;
+  let currentSlide = 1;
+
+  // Build dots
+  const dotsEl = document.getElementById('dots');
+  for (let i = 1; i <= totalSlides; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i === 1 ? ' active' : '');
+    dot.title = 'Slide ' + i;
+    dot.onclick = () => scrollToSlide(i);
+    dotsEl.appendChild(dot);
+  }
+
+  function scrollToSlide(n) {
+    if (n < 1 || n > totalSlides) return;
+    currentSlide = n;
+    document.getElementById('slide-' + n).scrollIntoView({ behavior: 'smooth' });
+    updateNav();
+  }
+
+  function updateNav() {
+    document.getElementById('counter').textContent = 'Slide ' + currentSlide + ' / ' + totalSlides;
+    document.querySelectorAll('.dot').forEach((d, i) => {
+      d.classList.toggle('active', i + 1 === currentSlide);
+    });
+    const pct = ((currentSlide - 1) / (totalSlides - 1)) * 100;
+    document.getElementById('progress').style.width = pct + '%';
+  }
+
+  // Detect which slide is in view on scroll
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = entry.target.id;
+        const num = parseInt(id.split('-')[1]);
+        if (num !== currentSlide) {
+          currentSlide = num;
+          updateNav();
+        }
+      }
+    });
+  }, { threshold: 0.5 });
+
+  for (let i = 1; i <= totalSlides; i++) {
+    observer.observe(document.getElementById('slide-' + i));
+  }
+
+  // Keyboard navigation
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ') {
+      e.preventDefault();
+      scrollToSlide(currentSlide + 1);
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      scrollToSlide(currentSlide - 1);
+    }
+  });
+
+  updateNav();
+</script>
+</body>
+</html>
